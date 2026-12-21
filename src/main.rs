@@ -19,8 +19,8 @@ impl Config {
         let input_file_path = args[1].clone();
         let output_file_path = args[2].clone();
         Ok(Config {
-            input_file_path: input_file_path,
-            output_file_path: output_file_path,
+            input_file_path,
+            output_file_path,
         })
     }
 }

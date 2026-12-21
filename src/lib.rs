@@ -235,10 +235,10 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_paragraph(&mut self) -> Block {
-        if let Some(Token::Space(n)) = self.peek() {
-            if *n <= 3 {
-                self.next();
-            }
+        if let Some(Token::Space(n)) = self.peek()
+            && *n <= 3
+        {
+            self.next();
         }
         let content = self.parse_inlines(None);
         Block::Paragraph(content)
@@ -253,16 +253,15 @@ impl<'a> Parser<'a> {
                 break;
             }
 
-            if let Some(target) = stop_stars {
-                if let Token::Star(n) = token {
-                    if *n >= target {
-                        self.pos += 1;
-                        if *n > target {
-                            push_text(&mut inlines, &"*".repeat(*n - target));
-                        }
-                        break;
-                    }
+            if let Some(target) = stop_stars
+                && let Token::Star(n) = token
+                && *n >= target
+            {
+                self.pos += 1;
+                if *n > target {
+                    push_text(&mut inlines, &"*".repeat(*n - target));
                 }
+                break;
             }
 
             match self.next().unwrap() {
@@ -355,13 +354,10 @@ pub fn compile(markdown: &str) -> String {
     // Parsing
     let mut parser = Parser::new(&tokens);
     let ast = parser.parse();
-    println!("AST:\n{:#?}\n", ast);
 
     // Code Generation
-    let html = generate_html(&ast);
-    println!("HTML:\n{}", html);
 
-    html
+    generate_html(&ast)
 }
 
 #[cfg(test)]

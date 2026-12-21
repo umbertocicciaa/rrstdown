@@ -1,6 +1,9 @@
+use std::env;
+use std::error::Error;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::iter::Peekable;
+use std::process;
 use std::slice::Iter;
 
 // Lexer
@@ -196,13 +199,40 @@ fn render_inlines(inlines: &[Inline]) -> String {
     out
 }
 
-fn main() -> io::Result<()> {
-    let mut file = File::open("markdown.md")?;
-    let mut output_file = File::create("output.html")?;
+// Cli
+struct Config {
+    input_file_path: String,
+    output_file_path: String,
+}
+
+impl Config {
+    fn build(args: &[String]) -> Result<Config, &'static str> {
+        if args.len() < 3 {
+            return Err("Not enough arguments");
+        }
+        let input_file_path = args[1].clone();
+        let output_file_path = args[2].clone();
+        Ok(Config {
+            input_file_path: input_file_path,
+            output_file_path: output_file_path,
+        })
+    }
+}
+
+fn run(config: &Config) -> Result<(), Box<dyn Error>> {
+    let mut file = File::open(&config.input_file_path)?;
+    let mut output_file = File::create(&config.output_file_path)?;
 
     let mut markdown = String::new();
     file.read_to_string(&mut markdown)?;
 
+    let html = compile(&markdown);
+
+    output_file.write_all(html.as_bytes())?;
+    Ok(())
+}
+
+fn compile(markdown: &String) -> String {
     // Lexing
     let tokens = tokenize(&markdown);
 
@@ -215,6 +245,21 @@ fn main() -> io::Result<()> {
     let html = generate_html(&ast);
     println!("HTML:\n{}", html);
 
-    output_file.write_all(html.as_bytes())?;
+    html
+}
+
+// main
+fn main() -> io::Result<()> {
+    let args: Vec<String> = env::args().collect();
+
+    let config = Config::build(&args).unwrap_or_else(|err| {
+        eprintln!("Problem parsing arguments: {err}");
+        process::exit(1);
+    });
+
+    if let Err(e) = run(&config) {
+        eprintln!("Application error: {e}");
+        process::exit(1);
+    }
     Ok(())
 }

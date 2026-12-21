@@ -101,10 +101,12 @@ pub struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
+    #[inline]
     pub fn new(tokens: &'a [Token]) -> Self {
         Self { tokens, pos: 0 }
     }
 
+    #[inline]
     fn peek(&self) -> Option<&'a Token> {
         self.tokens.get(self.pos)
     }

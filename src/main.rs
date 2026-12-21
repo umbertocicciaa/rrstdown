@@ -1,7 +1,7 @@
 use std::env;
 use std::error::Error;
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{Read, Write};
 use std::iter::Peekable;
 use std::process;
 use std::slice::Iter;
@@ -249,7 +249,7 @@ fn compile(markdown: &String) -> String {
 }
 
 // main
-fn main() -> io::Result<()> {
+fn main() {
     let args: Vec<String> = env::args().collect();
 
     let config = Config::build(&args).unwrap_or_else(|err| {
@@ -261,5 +261,4 @@ fn main() -> io::Result<()> {
         eprintln!("Application error: {e}");
         process::exit(1);
     }
-    Ok(())
 }

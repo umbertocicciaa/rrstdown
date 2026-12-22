@@ -25,7 +25,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: rustup toolchain install
       - name: Check that the tag matches Cargo.toml and CHANGELOG.md
         id: version
@@ -61,14 +61,14 @@ jobs:
       matrix:
         include:
           - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, platform: linux/amd64 }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, platform: linux/arm64 }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-26.04-arm, platform: linux/arm64 }
           - { target: x86_64-apple-darwin, os: macos-latest }
           - { target: aarch64-apple-darwin, os: macos-latest }
           - { target: x86_64-pc-windows-msvc, os: windows-latest }
     env:
       NAME: rrstdown-v${{ needs.verify.outputs.version }}-${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Install musl tools
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
@@ -93,10 +93,10 @@ jobs:
           sha256sum "$NAME.zip" > "$NAME.zip.sha256"
           echo "ARCHIVE=$NAME.zip" >> "$GITHUB_ENV"
 
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: ${{ env.ARCHIVE }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: archive-${{ matrix.target }}
           path: |
@@ -110,7 +110,7 @@ jobs:
         run: |
           mkdir -p "image/${{ matrix.platform }}"
           cp "target/${{ matrix.target }}/release/rrstdown" "image/${{ matrix.platform }}/"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: matrix.platform
         with:
           name: image-${{ matrix.target }}
@@ -128,8 +128,8 @@ jobs:
       VERSION: ${{ needs.verify.outputs.version }}
       PRERELEASE: ${{ needs.verify.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: archive-*
           path: dist
@@ -165,7 +165,7 @@ jobs:
     env:
       VERSION: ${{ needs.verify.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: rustup toolchain install
       - name: Check whether this version is already published
         id: existing
@@ -176,7 +176,7 @@ jobs:
           echo "published=$([ "$status" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       # Trusted Publishing: exchanges the workflow's OIDC token for a
       # short-lived crates.io token; no secret is stored in the repository.
-      - uses: rust-lang/crates-io-auth-action@v1
+      - uses: rust-lang/crates-io-auth-action@v1.0.6
         if: steps.existing.outputs.published == 'false'
         id: auth
       - if: steps.existing.outputs.published == 'false'
@@ -194,20 +194,20 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: image-*
           path: image
           merge-multiple: true
       - run: chmod +x image/linux/*/rrstdown
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@v6.2.0
         id: meta
         with:
           images: ${{ env.IMAGE }}
@@ -215,7 +215,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
           flavor: latest=auto
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7.4.0
         id: push
         with:
           context: image
@@ -224,7 +224,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}

@@ -12,7 +12,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       # Installs the toolchain from rust-toolchain.toml (stable + components).
       - run: rustup toolchain install
       - run: cargo fmt --check
@@ -25,7 +25,7 @@ jobs:
     name: Minimum supported Rust version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Read rust-version from Cargo.toml
         run: echo "MSRV=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].rust_version')" >> "$GITHUB_ENV"
       - run: rustup toolchain install "$MSRV" --profile minimal
@@ -35,14 +35,14 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@v2.91.6
         with:
           tool: cargo-llvm-cov
       # `cargo cov` is defined in .cargo/config.toml.
       - run: cargo cov --lcov --output-path lcov.info
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage
           path: lcov.info

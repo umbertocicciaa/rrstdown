@@ -62,7 +62,7 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, platform: linux/amd64 }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-26.04-arm, platform: linux/arm64 }
-          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-15 }
           - { target: aarch64-apple-darwin, os: macos-latest }
           - { target: x86_64-pc-windows-msvc, os: windows-latest }
     env:
@@ -157,7 +157,8 @@ jobs:
     name: Publish to crates.io
     needs: [verify, draft-release]
     runs-on: ubuntu-latest
-    # Requires approval by a reviewer of the `release` environment.
+    # The `release` environment is only allowed for `v*` tags, and the
+    # crates.io trusted publisher is bound to it.
     environment: release
     permissions:
       contents: read

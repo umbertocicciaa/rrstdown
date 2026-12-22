@@ -11,14 +11,15 @@ A release is triggered by pushing a `vX.Y.Z` tag. The
    checksums and attaches build provenance attestations.
 3. **Creates a draft GitHub Release** with the archives and the changelog
    section as release notes.
-4. **Waits for approval** in the `release` environment, then publishes the
-   crate to crates.io.
+4. **Publishes the crate** to crates.io (skipped if that version is already
+   published).
 5. **Pushes the container image** `ghcr.io/umbertocicciaa/rrstdown` (tags
    `X.Y.Z`, `X.Y`, and `latest`) for `linux/amd64` and `linux/arm64`.
 6. **Publishes the GitHub Release** (removes the draft flag).
 
-Nothing public happens before the approval in step 4. Every job can be re-run
-safely if it fails.
+The whole process is automatic. Nothing public happens until every binary
+has built and the draft release exists, and every job can be re-run safely if
+it fails.
 
 ## Cutting a release
 
@@ -32,8 +33,6 @@ git commit -am "release: vX.Y.Z"
 git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
-
-Then approve the `publish-crate` job in the Actions tab.
 
 ## One-time setup
 
@@ -53,7 +52,7 @@ These steps are needed once, before the first automated release:
    `release.yml`, environment `release`. Afterwards, revoke the API token used
    for the first publish.
 3. **GitHub environment.** In the repository settings, create an environment
-   named `release`, add yourself as a required reviewer, and restrict it to
+   named `release` (no required reviewers) and restrict it to
    tags matching `v*`.
 4. **Container package visibility.** After the first image push, open the
    `rrstdown` package on GitHub and set its visibility to public (packages

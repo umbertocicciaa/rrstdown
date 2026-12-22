@@ -1,0 +1,245 @@
+name: Release
+
+# Triggered by pushing a version tag, e.g. `git push origin v0.2.0`.
+# See RELEASING.md for the full process and one-time setup.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - name: Check that the tag matches Cargo.toml and CHANGELOG.md
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # SemVer pre-releases (e.g. 1.0.0-rc.1) are never marked "latest".
+          echo "prerelease=$([[ "$version" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo package --list --locked
+      - run: cargo publish --dry-run --locked
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, platform: linux/amd64 }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, platform: linux/arm64 }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    env:
+      NAME: rrstdown-v${{ needs.verify.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install musl tools
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: rustup toolchain install && rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir "$NAME"
+          cp "target/${{ matrix.target }}/release/rrstdown" README.md LICENSE CHANGELOG.md "$NAME/"
+          tar -czf "$NAME.tar.gz" "$NAME"
+          shasum -a 256 "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
+          echo "ARCHIVE=$NAME.tar.gz" >> "$GITHUB_ENV"
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir "$NAME"
+          cp "target/${{ matrix.target }}/release/rrstdown.exe" README.md LICENSE CHANGELOG.md "$NAME/"
+          7z a "$NAME.zip" "$NAME" > /dev/null
+          sha256sum "$NAME.zip" > "$NAME.zip.sha256"
+          echo "ARCHIVE=$NAME.zip" >> "$GITHUB_ENV"
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ env.ARCHIVE }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.target }}
+          path: |
+            ${{ env.ARCHIVE }}
+            ${{ env.ARCHIVE }}.sha256
+          if-no-files-found: error
+
+      # Static Linux binaries are also used for the container image.
+      - name: Stage container binary
+        if: matrix.platform
+        run: |
+          mkdir -p "image/${{ matrix.platform }}"
+          cp "target/${{ matrix.target }}/release/rrstdown" "image/${{ matrix.platform }}/"
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform
+        with:
+          name: image-${{ matrix.target }}
+          path: image
+          if-no-files-found: error
+
+  draft-release:
+    name: Draft GitHub Release
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.verify.outputs.version }}
+      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: archive-*
+          path: dist
+          merge-multiple: true
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[.*\]: / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          (cd dist && cat ./*.sha256 > SHA256SUMS)
+      - name: Create or update the draft release
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            flags=()
+            [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${flags[@]}" \
+              --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+
+  publish-crate:
+    name: Publish to crates.io
+    needs: [verify, draft-release]
+    runs-on: ubuntu-latest
+    # Requires approval by a reviewer of the `release` environment.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - name: Check whether this version is already published
+        id: existing
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' \
+            -A "rrstdown-release-workflow (github.com/${{ github.repository }})" \
+            "https://crates.io/api/v1/crates/rrstdown/$VERSION")
+          echo "published=$([ "$status" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      # Trusted Publishing: exchanges the workflow's OIDC token for a
+      # short-lived crates.io token; no secret is stored in the repository.
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.existing.outputs.published == 'false'
+        id: auth
+      - if: steps.existing.outputs.published == 'false'
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  publish-image:
+    name: Publish container image
+    needs: [verify, publish-crate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: image
+          merge-multiple: true
+      - run: chmod +x image/linux/*/rrstdown
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: latest=auto
+      - uses: docker/build-push-action@v6
+        id: push
+        with:
+          context: image
+          file: .github/release/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [verify, publish-crate, publish-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+    steps:
+      - run: |
+          latest=$([ "$PRERELEASE" = true ] && echo --latest=false || echo --latest)
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false "$latest"

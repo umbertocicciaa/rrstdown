@@ -2,6 +2,24 @@
 name = "rrstdown"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "A fast CommonMark 0.31.2 compliant Markdown to HTML compiler, usable as a library and a CLI"
+license = "MIT"
+repository = "https://github.com/umbertocicciaa/rrstdown"
+readme = "README.md"
+keywords = ["markdown", "commonmark", "html", "parser", "cli"]
+categories = ["parser-implementations", "text-processing", "command-line-utilities"]
+# Only what is needed to build, test and document the crate.
+include = ["/src/**/*", "/tests/**/*", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+# `cargo binstall rrstdown` downloads the prebuilt archives from GitHub Releases.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }{ archive-suffix }"
+bin-dir = "{ name }-v{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [profile.release]
 opt-level = 3

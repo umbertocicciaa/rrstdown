@@ -6,20 +6,13 @@ A release is triggered by pushing a `vX.Y.Z` tag. The
 1. **Verifies** that the tag matches the `Cargo.toml` version and that
    `CHANGELOG.md` has a section for it, runs formatting, lints and all tests,
    and does a `cargo publish --dry-run`.
-2. **Builds** release binaries for Linux (x86_64, aarch64; static musl),
-   macOS (x86_64, arm64) and Windows (x86_64), packages them with SHA-256
-   checksums and attaches build provenance attestations.
-3. **Creates a draft GitHub Release** with the archives and the changelog
-   section as release notes.
-4. **Publishes the crate** to crates.io (skipped if that version is already
+2. **Publishes the crate** to crates.io (skipped if that version is already
    published).
-5. **Pushes the container image** `ghcr.io/umbertocicciaa/rrstdown` (tags
-   `X.Y.Z`, `X.Y`, and `latest`) for `linux/amd64` and `linux/arm64`.
-6. **Publishes the GitHub Release** (removes the draft flag).
+3. **Creates the GitHub Release**, with the changelog section as release
+   notes.
 
-The whole process is automatic. Nothing public happens until every binary
-has built and the draft release exists, and every job can be re-run safely if
-it fails.
+The whole process is automatic, and every job can be re-run safely if it
+fails.
 
 ## Cutting a release
 
@@ -30,30 +23,19 @@ cargo check
 #    "## [X.Y.Z] - YYYY-MM-DD" section and update the links at the bottom.
 # 3. Commit, tag and push
 git commit -am "release: vX.Y.Z"
-git tag vX.Y.Z
+git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin main vX.Y.Z
 ```
 
 ## One-time setup
 
-These steps are needed once, before the first automated release:
+Already done for this repository; kept for reference.
 
 1. **First crates.io publish by hand.** Trusted Publishing can only be
-   configured for a crate that already exists:
-   ```sh
-   cargo login          # token from https://crates.io/settings/tokens
-   cargo publish
-   ```
-   Then create the GitHub Release for that version by pushing its tag; the
-   `publish-crate` job detects that the version is already on crates.io and
-   skips publishing.
-2. **Trusted Publishing on crates.io.** In the crate's settings on crates.io,
-   add a trusted publisher: repository `umbertocicciaa/rrstdown`, workflow
-   `release.yml`, environment `release`. Afterwards, revoke the API token used
-   for the first publish.
-3. **GitHub environment.** In the repository settings, create an environment
-   named `release` (no required reviewers) and restrict it to
-   tags matching `v*`.
-4. **Container package visibility.** After the first image push, open the
-   `rrstdown` package on GitHub and set its visibility to public (packages
-   start private).
+   configured for a crate that already exists, so the first version was
+   published with `cargo publish` and an API token.
+2. **Trusted Publishing on crates.io.** The crate's trusted publisher is
+   repository `umbertocicciaa/rrstdown`, workflow `release.yml`, environment
+   `release`.
+3. **GitHub environment.** The repository has an environment named `release`
+   (no required reviewers), restricted to tags matching `v*`.

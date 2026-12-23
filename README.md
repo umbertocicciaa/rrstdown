@@ -4,50 +4,19 @@
 [![crates.io](https://img.shields.io/crates/v/rrstdown.svg)](https://crates.io/crates/rrstdown)
 [![docs.rs](https://docs.rs/rrstdown/badge.svg)](https://docs.rs/rrstdown)
 
-A fast Markdown to HTML compiler that is fully compliant with
+A fast Markdown to HTML library for Rust that is fully compliant with
 [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/): all 652 spec
-examples pass. It ships as both a Rust library and a command-line tool, with
-no runtime dependencies.
+examples pass. It has no dependencies.
 
 - Pathological inputs (unclosed delimiters, thousands of nested lists, …) are
   handled in linear time.
 - Arbitrarily deep nesting is parsed, rendered and dropped without recursion,
   so it never overflows the stack.
 
-## Command-line tool
+Looking for a command-line tool? See
+[rrstdown-cli](https://github.com/umbertocicciaa/rrstdown-cli).
 
-### Install
-
-```sh
-# Prebuilt binary (Linux, macOS, Windows) via cargo-binstall
-cargo binstall rrstdown
-
-# Or build from source
-cargo install rrstdown
-```
-
-Prebuilt archives with SHA-256 checksums are also attached to every
-[GitHub Release](https://github.com/umbertocicciaa/rrstdown/releases), and a
-container image is published to the GitHub Container Registry:
-
-```sh
-docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" \
-  ghcr.io/umbertocicciaa/rrstdown README.md README.html
-```
-
-Release archives carry [build provenance attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations);
-verify one with `gh attestation verify <archive> --repo umbertocicciaa/rrstdown`.
-
-### Usage
-
-```sh
-rrstdown <input.md> <output.html>
-```
-
-The input is read completely before the output is written, so both may be the
-same file. Exit codes: `0` success, `1` I/O error, `2` wrong arguments.
-
-## Library
+## Usage
 
 ```toml
 [dependencies]
@@ -80,7 +49,7 @@ The minimum supported Rust version is 1.88.
 ## Development
 
 ```sh
-cargo test        # unit tests, the CommonMark spec suite and CLI tests
+cargo test        # unit tests, doc tests and the CommonMark spec suite
 cargo cov         # coverage report (needs `cargo install cargo-llvm-cov`)
 cargo cov-html    # HTML coverage report in target/llvm-cov/html
 ```

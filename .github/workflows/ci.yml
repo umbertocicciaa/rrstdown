@@ -30,7 +30,7 @@ jobs:
         run: echo "MSRV=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].rust_version')" >> "$GITHUB_ENV"
       - run: rustup toolchain install "$MSRV" --profile minimal
       # `+toolchain` overrides rust-toolchain.toml.
-      - run: cargo "+$MSRV" check --locked --lib --bins
+      - run: cargo "+$MSRV" check --locked --lib
 
   coverage:
     runs-on: ubuntu-latest

@@ -2,10 +2,7 @@
 //! overflow the stack, in naive implementations. Each test would take minutes
 //! or crash if the corresponding safeguard regressed.
 
-use std::env;
 use std::fmt::Write;
-use std::fs;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 const BUDGET: Duration = Duration::from_secs(10);
@@ -63,23 +60,4 @@ fn unmatched_delimiters_and_brackets() {
 fn many_distinct_backtick_runs() {
     let markdown: String = (1..2000).map(|i| "`".repeat(i) + " ").collect();
     timed_compile(&markdown);
-}
-
-#[test]
-fn deep_nesting_through_the_cli() {
-    let input = env::temp_dir().join(format!("rrstdown-deep-{}.md", std::process::id()));
-    let output = input.with_extension("html");
-    fs::write(&input, ">".repeat(100_000) + " a").unwrap();
-
-    let status = Command::new(env!("CARGO_BIN_EXE_rrstdown"))
-        .arg(&input)
-        .arg(&output)
-        .status()
-        .unwrap();
-
-    assert!(status.success());
-    let html = fs::read_to_string(&output).unwrap();
-    assert_eq!(html.matches("<blockquote>").count(), 100_000);
-    fs::remove_file(input).unwrap();
-    fs::remove_file(output).unwrap();
 }

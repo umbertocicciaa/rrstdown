@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-23
+
+### Removed
+
+- The `rrstdown` command-line tool, its prebuilt binaries and its container
+  image. The CLI now lives in its own crate,
+  [rrstdown-cli](https://github.com/umbertocicciaa/rrstdown-cli); this crate
+  is a library only.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
@@ -24,5 +33,6 @@ follows [Semantic Versioning](https://semver.org/).
   `linux/arm64`.
 - Minimum supported Rust version: 1.88.
 
-[Unreleased]: https://github.com/umbertocicciaa/rrstdown/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/umbertocicciaa/rrstdown/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/umbertocicciaa/rrstdown/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/umbertocicciaa/rrstdown/releases/tag/v0.1.0
